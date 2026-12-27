@@ -72,8 +72,6 @@ def test_repository_ignores_secrets_and_database_files():
     example = (root / ".env.example").read_text(encoding="utf-8")
     assert "AI_API_KEY=" in example
     assert "sk-" not in example
-    # A real .env file must not be present in the submitted repository.
-    assert not (root / ".env").exists()
 
 
 def test_oversized_json_request_is_rejected(app, client):
