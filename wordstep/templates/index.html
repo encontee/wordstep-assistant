@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>词阶 · 我的智能小助手</title>
+  <meta name="description" content="导入 Word 词表，按每日目标分组，进行英译汉与汉译英双向测验；缺少词性或释义时可调用服务端 AI 补全。">
+  <meta name="theme-color" content="#f4f0e6">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232d4a63'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23f7f2e7' font-family='Georgia,serif'%3EW%3C/text%3E%3Ccircle cx='47' cy='46' r='3' fill='%23c66a45'/%3E%3C/svg%3E">
+  <script src="{{ url_for('static', filename='js/theme-init.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <div class="app" id="app">
+    <header class="topbar" id="top">
+      <a class="brand" href="#top" aria-label="词阶 · 回到顶部">
+        <span class="brand-mark" aria-hidden="true">W<span>.</span></span>
+        <span class="brand-text">词阶<small>WORDSTEP</small></span>
+      </a>
+
+      <nav class="tabs" aria-label="主导航">
+        <button type="button" class="tab is-active" data-view="today" aria-current="page">今日</button>
+        <button type="button" class="tab" data-view="library">词库</button>
+        <button type="button" class="tab" data-view="records">记录</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button type="button" class="icon-btn theme-toggle" id="themeToggle" aria-label="切换深浅色主题" aria-pressed="false">
+          <svg class="icon icon-moon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M16.9 12A7 7 0 1 1 8 3.1a5.8 5.8 0 0 0 8.9 8.9Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+          <svg class="icon icon-sun" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="3.9" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M15.7 4.3l-1.4 1.4M5.7 14.3l-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" id="settingsBtn" aria-label="设置">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="2.8" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M10 1.8l1.2 2.1 2.4-.3.7 2.3 2.1 1.1-1 2.2 1 2.2-2.1 1.1-.7 2.3-2.4-.3L10 18.2l-1.2-2.1-2.4.3-.7-2.3-2.1-1.1 1-2.2-1-2.2 2.1-1.1.7-2.3 2.4.3L10 1.8Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" id="importBtn" aria-label="导入词表">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3v9M6.5 8.5L10 12l3.5-3.5M4 15.5h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="import-label">导入词表</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <!-- ========== 今日 ========== -->
+      <section class="view" id="view-today" aria-labelledby="todayTitle">
+        <div id="todayContent">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow" id="todayEyebrow">DAY 1 · 30 WORDS</p>
+              <h1 id="todayTitle">今天，认识 <span class="hl" id="todayCount">30</span> 个词。</h1>
+              <p class="page-sub">先浏览一遍，再接受英译汉和汉译英的双向检验。</p>
+            </div>
+            <div class="mastery">
+              <div class="mastery-ring" id="masteryRing" style="--pct: 0">
+                <span id="masteryPercent">0%</span>
+              </div>
+              <div class="mastery-copy">
+                <strong>总掌握进度</strong>
+                <span><span id="masteredLabel">0</span> / <span id="totalWordLabel">0</span> 个词</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="stats-row" aria-label="学习概览">
+            <div class="mini-stat">
+              <span>词库总数</span>
+              <strong id="statTotal">0</strong>
+            </div>
+            <div class="mini-stat">
+              <span>已掌握</span>
+              <strong id="statMastered">0</strong>
+            </div>
+            <div class="mini-stat">
+              <span>测验正确率</span>
+              <strong id="statAccuracy">—</strong>
+            </div>
+            <div class="mini-stat">
+              <span>未排入计划</span>
+              <strong id="statUnassigned">0</strong>
+            </div>
+          </div>
+
+          <div class="today-grid">
+            <section class="panel word-panel" id="wordPanel" aria-labelledby="todayWordsTitle">
+              <header class="panel-head">
+                <div>
+                  <p class="kicker">TODAY'S WORDS</p>
+                  <h2 id="todayWordsTitle">今日单词</h2>
+                </div>
+                <div class="panel-actions">
+                  <button type="button" class="text-btn" id="toggleMeaningBtn" aria-pressed="false">隐藏释义</button>
+                  <button type="button" class="text-btn" id="aiFillBtn">AI 补全</button>
+                </div>
+              </header>
+
+              <div class="notice" id="missingBanner" hidden>
+                <span class="notice-icon" aria-hidden="true">!</span>
+                <p id="missingText"></p>
+                <button type="button" class="text-btn" id="missingFixBtn">去补全</button>
+              </div>
+
+              <div class="word-table" id="todayWords" role="list"></div>
+
+              <footer class="panel-foot">
+                <p id="todayFootNote">先熟悉今天的词，再开始测验。</p>
+                <div class="foot-actions">
+                  <button type="button" class="btn btn-ghost" id="editTodayBtn">管理词库</button>
+                  <button type="button" class="btn btn-primary" id="startQuizBtn">开始今日测验</button>
+                </div>
+              </footer>
+            </section>
+
+            <aside class="today-side">
+              <section class="panel plan-panel" aria-labelledby="planTitle">
+                <p class="kicker">YOUR PLAN</p>
+                <div class="plan-title-row">
+                  <h2 id="planTitle">第 <span id="dayNumber">1</span> 天</h2>
+                  <span class="day-badge" id="dayBadge">进行中</span>
+                </div>
+                <p class="plan-sub"><span id="dayProgressText">已掌握 0 / 0 个词</span></p>
+                <div class="bar" role="progressbar" aria-label="总掌握进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dayBarWrap">
+                  <span id="dayBar"></span>
+                </div>
+                <dl class="plan-list">
+                  <div><dt>每日数量</dt><dd><span id="goalDisplay">30</span> 词</dd></div>
+                  <div><dt>剩余未排入</dt><dd><span id="remainingWords">0</span> 词</dd></div>
+                  <div><dt>预计总天数</dt><dd><span id="estimateDays">—</span> 天</dd></div>
+                </dl>
+                <button type="button" class="btn btn-primary btn-block" id="planStartBtn">开始今日测验</button>
+                <button type="button" class="text-btn plan-adjust" id="adjustGoalBtn">调整每日数量</button>
+              </section>
+
+              <section class="panel ai-panel">
+                <div class="ai-head">
+                  <span class="spark" aria-hidden="true">✳</span>
+                  <span>AI 补全</span>
+                  <span class="ai-dot" id="aiDot" aria-hidden="true"></span>
+                </div>
+                <p>缺少词性或释义时，可以让 AI 自动补齐；只发送缺少信息的单词。</p>
+                <p class="ai-status" id="aiStatus">尚未配置 AI</p>
+                <button type="button" class="text-btn" id="aiConfigBtn">查看 AI 配置 →</button>
+              </section>
+
+              <section class="panel guide-panel">
+                <p class="kicker">HOW IT WORKS</p>
+                <ol class="guide-list">
+                  <li><span>01</span>先看一遍今天的单词和释义</li>
+                  <li><span>02</span>英译汉：从四个中文释义中选出正确项</li>
+                  <li><span>03</span>汉译英：看中文，选出对应的英文单词</li>
+                </ol>
+              </section>
+            </aside>
+          </div>
+        </div>
+
+        <div class="empty-hero" id="todayEmpty" hidden>
+          <span class="empty-mark" aria-hidden="true">W.</span>
+          <p class="eyebrow">GET STARTED</p>
+          <h1>把一份词表，<br>变成每天能完成的小任务。</h1>
+          <p class="empty-sub">支持 Word、TXT、CSV。导入后按每天的数量自动分组，学完一组再进入下一组。</p>
+          <div class="empty-actions">
+            <button type="button" class="btn btn-primary btn-lg" id="emptyImportBtn">导入第一份词表</button>
+            <button type="button" class="btn btn-ghost btn-lg" id="sampleBtn">载入示例词表</button>
+            <button type="button" class="btn btn-ghost btn-lg" id="emptyRecordsBtn" hidden>查看学习记录</button>
+          </div>
+          <div class="empty-steps">
+            <span>① 导入词表</span>
+            <span>② 设置每日数量</span>
+            <span>③ 浏览 + 双向测验</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== 词库 ========== -->
+      <section class="view" id="view-library" aria-labelledby="libraryTitle" hidden>
+        <div class="view-head">
+          <div>
+            <p class="eyebrow">LIBRARY</p>
+            <h1 id="libraryTitle">词库</h1>
+            <p class="view-sub">共 <span id="libraryCount">0</span> 个单词，<span id="libraryMissing">0</span> 个缺少词性或释义。</p>
+          </div>
+          <div class="view-actions">
+            <button type="button" class="btn btn-ghost" id="addWordBtn">添加单词</button>
+            <button type="button" class="btn btn-ghost" id="libraryAiBtn">AI 补全</button>
+            <button type="button" class="btn btn-primary" id="libraryImportBtn">导入词表</button>
+          </div>
+        </div>
+
+        <div class="library-toolbar">
+          <label class="search-field">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.3" stroke="currentColor" stroke-width="1.5"/><path d="M12.8 12.8L17 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <input type="search" id="searchInput" placeholder="搜索单词或释义" autocomplete="off" aria-label="搜索单词或释义">
+          </label>
+          <div class="filters" role="group" aria-label="筛选词库">
+            <button type="button" class="filter is-active" data-filter="all" aria-pressed="true">全部</button>
+            <button type="button" class="filter" data-filter="new" aria-pressed="false">新词</button>
+            <button type="button" class="filter" data-filter="learning" aria-pressed="false">复习中</button>
+            <button type="button" class="filter" data-filter="mastered" aria-pressed="false">已掌握</button>
+            <button type="button" class="filter" data-filter="missing" aria-pressed="false">信息不全</button>
+          </div>
+        </div>
+
+        <div class="panel table-panel">
+          <div class="table-wrap">
+            <table class="library-table">
+              <thead>
+                <tr>
+                  <th scope="col">单词</th>
+                  <th scope="col">词性</th>
+                  <th scope="col">释义</th>
+                  <th scope="col">状态</th>
+                  <th scope="col" class="th-actions">操作</th>
+                </tr>
+              </thead>
+              <tbody id="libraryBody"></tbody>
+            </table>
+          </div>
+          <div class="table-empty" id="libraryEmpty" hidden>
+            <p id="libraryEmptyTitle">词库还是空的</p>
+            <span>导入一份 Word 或 TXT 词表，开始建立你的学习计划。</span>
+          </div>
+          <div class="pager" id="libraryPager" hidden>
+            <span id="pagerInfo">第 1 / 1 页</span>
+            <div class="pager-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="prevPageBtn">上一页</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="nextPageBtn">下一页</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== 记录 ========== -->
+      <section class="view" id="view-records" aria-labelledby="recordsTitle" hidden>
+        <div class="view-head">
+          <div>
+            <p class="eyebrow">PROGRESS</p>
+            <h1 id="recordsTitle">学习记录</h1>
+            <p class="view-sub">每一次测验都会留下来，成为下一次复习的依据。</p>
+          </div>
+          <button type="button" class="btn btn-ghost" id="recordsReviewBtn">回到今日任务</button>
+        </div>
+
+        <div class="record-stats">
+          <div class="record-stat"><span>已掌握</span><strong id="recordMastered">0</strong><small>个词</small></div>
+          <div class="record-stat"><span>复习中</span><strong id="recordLearning">0</strong><small>个词</small></div>
+          <div class="record-stat"><span>平均正确率</span><strong id="recordAccuracy">—</strong><small>全部作答</small></div>
+          <div class="record-stat"><span>完成天数</span><strong id="recordDays">0</strong><small>天</small></div>
+        </div>
+
+        <div class="records-grid">
+          <section class="panel progress-panel" aria-labelledby="progressTitle">
+            <p class="kicker">MASTERY</p>
+            <h2 id="progressTitle">掌握情况</h2>
+            <div class="big-bar"><span id="masteryBar"></span></div>
+            <div class="progress-legend">
+              <div><span class="dot mastered"></span>已掌握 <b id="legendMastered">0</b></div>
+              <div><span class="dot learning"></span>复习中 <b id="legendLearning">0</b></div>
+              <div><span class="dot new"></span>未学习 <b id="legendNew">0</b></div>
+            </div>
+            <p class="progress-note">一个单词在最近一次测验中两个方向都答对，才会被标记为“已掌握”。</p>
+          </section>
+
+          <section class="panel history-panel" aria-labelledby="historyTitle">
+            <p class="kicker">HISTORY</p>
+            <h2 id="historyTitle">每日记录</h2>
+            <ol class="history-list" id="historyList"></ol>
+            <div class="history-empty" id="historyEmpty" hidden>
+              <p>还没有完成的测验。</p>
+              <span>完成今天的双向测验后，成绩会出现在这里。</span>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>词阶 · 学习数据保存在本机 SQLite，AI 密钥只从环境变量读取</p>
+      <div class="footer-actions">
+        <button type="button" class="text-btn" id="footerExportBtn">导出备份</button>
+        <button type="button" class="text-btn" id="footerImportBtn">导入备份</button>
+        <button type="button" class="text-btn danger-text" id="footerResetBtn">清空数据</button>
+        <input type="file" id="backupFileInput" accept=".json,application/json" hidden>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ========== 测验层 ========== -->
+  <section class="quiz-overlay" id="quizOverlay" hidden aria-label="单词测验">
+    <div class="quiz-top">
+      <button type="button" class="icon-btn" id="closeQuizBtn" aria-label="退出测验">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M11.5 4.5L6 10l5.5 5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="quiz-progress-wrap">
+        <div class="bar"><span id="quizBar"></span></div>
+        <span id="quizCounter">1 / 60</span>
+      </div>
+      <span class="quiz-score" id="quizScore">0 正确</span>
+    </div>
+
+    <div class="quiz-main">
+      <div class="review-card" id="reviewCard" tabindex="-1" hidden>
+        <div class="review-head">
+          <div>
+            <p class="quiz-round" id="reviewKicker">BEFORE THE QUIZ</p>
+            <h2 id="reviewTitle">先看一遍今天的词</h2>
+          </div>
+          <span class="review-count" id="reviewCount">30 个词 · 60 题</span>
+        </div>
+        <p class="review-sub" id="reviewSub">测试会打乱单词顺序，英译汉、汉译英各一轮。看完再开始作答。</p>
+        <div class="review-list" id="reviewList"></div>
+        <div class="review-foot">
+          <p>不用急着点开始，先让这些词在脑子里过一遍。</p>
+          <button type="button" class="btn btn-primary" id="beginQuizBtn">开始测验</button>
+        </div>
+      </div>
+
+      <div class="quiz-card" id="quizCard" tabindex="-1" hidden>
+        <div class="quiz-card-head">
+          <p class="quiz-round" id="quizRound">第一轮 · 英译汉</p>
+          <span class="quiz-direction" id="quizDirection">EN → 中文</span>
+        </div>
+        <div class="quiz-prompt">
+          <h1 id="quizPrompt">word</h1>
+          <p id="quizPromptSub"></p>
+        </div>
+        <div class="quiz-options" id="quizOptions"></div>
+        <div class="quiz-feedback" id="quizFeedback" aria-live="polite" hidden>
+          <p id="feedbackTitle"></p>
+          <p id="feedbackText"></p>
+        </div>
+        <div class="quiz-foot">
+          <span class="quiz-hint" id="quizHint">点击选项，或按 1–4 作答</span>
+          <button type="button" class="btn btn-primary" id="nextBtn" hidden>下一题</button>
+        </div>
+      </div>
+
+      <div class="result-card" id="resultCard" hidden>
+        <div class="result-hero">
+          <div class="result-score">
+            <span id="resultPercent">0</span><small>%</small>
+          </div>
+          <div class="result-copy">
+            <p class="eyebrow" id="resultKicker">DAY COMPLETE</p>
+            <h1 id="resultTitle">今天的测验完成了。</h1>
+            <p id="resultSub"></p>
+          </div>
+        </div>
+
+        <div class="result-stats">
+          <div><span>答对</span><strong id="resultCorrect">0</strong></div>
+          <div><span>答错</span><strong id="resultWrong">0</strong></div>
+          <div><span>题目</span><strong id="resultTotal">0</strong></div>
+          <div><span>用时</span><strong id="resultTime">0:00</strong></div>
+        </div>
+
+        <div class="result-wrong-block" id="resultWrongBlock" hidden>
+          <h2>需要再看一眼的词</h2>
+          <div class="wrong-chips" id="resultWrongChips"></div>
+        </div>
+
+        <div class="result-actions">
+          <button type="button" class="btn btn-ghost" id="retryWrongBtn" hidden>重练错词</button>
+          <button type="button" class="btn btn-primary" id="finishResultBtn">继续下一天</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 导入词表 ========== -->
+  <dialog class="dialog" id="importDialog" aria-labelledby="importTitle">
+    <div class="dialog-inner">
+      <header class="dialog-head">
+        <div>
+          <p class="kicker">IMPORT</p>
+          <h2 id="importTitle">导入词表</h2>
+        </div>
+        <button type="button" class="icon-btn" data-close aria-label="关闭导入">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+
+      <div class="dialog-body">
+        <div id="importStepSource">
+          <button type="button" class="dropzone" id="dropzone">
+            <span class="drop-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 16V4M7.5 8.5L12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <strong>点击选择，或把文件拖到这里</strong>
+            <span>支持 Word (.docx)、TXT、CSV、JSON · 单个文件建议小于 5 MB</span>
+          </button>
+          <input type="file" id="fileInput" accept=".docx,.txt,.csv,.tsv,.json" hidden>
+
+          <div class="or-line"><span>或者直接粘贴</span></div>
+
+          <textarea class="paste-area" id="pasteInput" placeholder="每行一个词条，例如：&#10;apple n. 苹果&#10;look forward to 期待；盼望&#10;banana /bəˈnɑːnə/ n. 香蕉"></textarea>
+
+          <div class="paste-actions">
+            <p>支持“单词 + 词性 + 释义”的常见格式，缺少词性或释义也可以先导入。</p>
+            <button type="button" class="btn btn-primary" id="parsePasteBtn">解析粘贴内容</button>
+          </div>
+        </div>
+
+        <div id="importStepPreview" hidden>
+          <div class="preview-head">
+            <div>
+              <strong id="previewCount">0</strong> 个单词
+              <span id="previewSource" class="preview-source"></span>
+            </div>
+            <button type="button" class="text-btn" id="reparseBtn">重新选择</button>
+          </div>
+          <div class="warnings" id="previewWarnings" hidden></div>
+          <div class="preview-table-wrap">
+            <table class="preview-table">
+              <thead>
+                <tr><th>#</th><th>单词</th><th>音标</th><th>词性</th><th>释义</th><th></th></tr>
+              </thead>
+              <tbody id="previewBody"></tbody>
+            </table>
+          </div>
+          <p class="preview-hint">可以直接修改识别结果；只显示前 200 条用于检查，其余会按解析结果导入。</p>
+
+          <div class="import-mode">
+            <label><input type="radio" name="importMode" value="append" checked> 追加到现有词库</label>
+            <label><input type="radio" name="importMode" value="replace"> 替换现有词库</label>
+          </div>
+          <p class="replace-warning" id="replaceWarning" hidden>替换会清空现有词库、学习计划和测验记录，且无法撤销。</p>
+        </div>
+      </div>
+
+      <footer class="dialog-foot">
+        <span id="importFootNote" class="foot-note"></span>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-ghost" data-close>取消</button>
+          <button type="button" class="btn btn-primary" id="confirmImportBtn" hidden>导入</button>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- ========== 添加 / 编辑单词 ========== -->
+  <dialog class="dialog dialog-sm" id="wordDialog" aria-labelledby="wordDialogTitle">
+    <form class="dialog-inner" id="wordForm">
+      <header class="dialog-head">
+        <div>
+          <p class="kicker">WORD</p>
+          <h2 id="wordDialogTitle">添加单词</h2>
+        </div>
+        <button type="button" class="icon-btn" data-close aria-label="关闭">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="dialog-body">
+        <input type="hidden" id="editWordId">
+        <div class="field-grid">
+          <label class="field">
+            <span class="field-label">单词 *</span>
+            <input type="text" id="wordInput" required maxlength="80" placeholder="例如：abandon" autocomplete="off">
+          </label>
+          <label class="field">
+            <span class="field-label">音标</span>
+            <input type="text" id="phoneticInput" maxlength="60" placeholder="/əˈbændən/" autocomplete="off">
+          </label>
+        </div>
+        <label class="field">
+          <span class="field-label">词性</span>
+          <input type="text" id="posInput" maxlength="24" placeholder="n. / v. / adj. ..." autocomplete="off">
+        </label>
+        <label class="field">
+          <span class="field-label">中文释义</span>
+          <textarea id="meaningInput" rows="3" maxlength="500" placeholder="例如：放弃；抛弃"></textarea>
+        </label>
+        <p class="form-error" id="wordFormError" hidden></p>
+      </div>
+      <footer class="dialog-foot">
+        <button type="button" class="text-btn danger-text" id="deleteWordBtn" hidden>删除这个单词</button>
+        <span></span>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-ghost" data-close>取消</button>
+          <button type="submit" class="btn btn-primary">保存</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- ========== 设置 ========== -->
+  <dialog class="dialog" id="settingsDialog" aria-labelledby="settingsTitle">
+    <form class="dialog-inner" id="settingsForm">
+      <header class="dialog-head">
+        <div>
+          <p class="kicker">SETTINGS</p>
+          <h2 id="settingsTitle">设置</h2>
+        </div>
+        <button type="button" class="icon-btn" data-close aria-label="关闭设置">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+
+      <div class="dialog-body">
+        <fieldset class="fieldset">
+          <legend>学习计划</legend>
+          <label class="field">
+            <span class="field-label">每日单词数量</span>
+            <input type="number" id="dailyGoalInput" min="1" max="100" step="1" inputmode="numeric">
+          </label>
+          <p class="field-hint">修改后会重新划分当前未完成的那一天；已完成的记录会保留。</p>
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend>AI 补全（服务端配置）</legend>
+          <p class="field-hint" id="aiServerSummary">正在读取 AI 配置…</p>
+          <p class="field-hint">API Key 只从服务端环境变量读取，不会显示在页面上，也不会写入备份；页面不能填写或修改密钥。</p>
+          <p class="field-hint">在项目根目录的 <code>.env</code> 中设置 <code>AI_API_KEY</code>、<code>AI_MODEL</code>、<code>AI_BASE_URL</code>，然后重启服务。</p>
+          <div class="api-test-row">
+            <button type="button" class="btn btn-ghost btn-sm" id="testApiBtn">测试连接</button>
+            <span class="api-test-status" id="apiTestStatus"></span>
+          </div>
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend>数据</legend>
+          <div class="data-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="exportBtn">导出备份</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="importBackupBtn">导入备份</button>
+            <button type="button" class="btn btn-ghost btn-sm danger-btn" id="resetAllBtn">清空全部数据</button>
+          </div>
+          <input type="file" id="settingsBackupInput" accept=".json,application/json" hidden>
+        </fieldset>
+      </div>
+
+      <footer class="dialog-foot">
+        <span class="foot-note">学习数据保存在本机 SQLite；AI 密钥只从环境变量读取。</span>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-ghost" data-close>取消</button>
+          <button type="submit" class="btn btn-primary">保存设置</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- ========== AI 补全进度 ========== -->
+  <dialog class="dialog dialog-sm" id="aiDialog" aria-labelledby="aiTitle">
+    <div class="dialog-inner">
+      <header class="dialog-head">
+        <div>
+          <p class="kicker">AI ASSIST</p>
+          <h2 id="aiTitle">用 AI 补全缺失信息</h2>
+        </div>
+        <button type="button" class="icon-btn" data-close id="aiCloseBtn" aria-label="关闭">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="dialog-body">
+        <p class="ai-intro" id="aiIntro">有 0 个单词缺少词性或释义。AI 只会补全空着的字段，不会覆盖你已经填写的内容。</p>
+        <div class="ai-config-summary" id="aiConfigSummary">尚未配置 AI</div>
+        <div class="ai-progress" id="aiProgress" hidden>
+          <div class="bar"><span id="aiBar"></span></div>
+          <p id="aiProgressText">正在准备…</p>
+          <div class="ai-log" id="aiLog" aria-live="polite"></div>
+        </div>
+        <p class="form-error" id="aiError" hidden></p>
+      </div>
+      <footer class="dialog-foot">
+        <button type="button" class="text-btn" id="aiSettingsBtn">查看 AI 配置</button>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-ghost" data-close>关闭</button>
+          <button type="button" class="btn btn-primary" id="startAiBtn">开始补全</button>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- ========== 确认 ========== -->
+  <dialog class="dialog dialog-sm" id="confirmDialog" aria-labelledby="confirmTitle">
+    <form class="dialog-inner" id="confirmForm">
+      <div class="dialog-body confirm-body">
+        <h2 id="confirmTitle">确认操作</h2>
+        <p id="confirmMessage"></p>
+      </div>
+      <footer class="dialog-foot">
+        <span></span>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-ghost" data-close>取消</button>
+          <button type="submit" class="btn btn-danger" id="confirmOk">确认</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <div class="noscript">词阶需要启用 JavaScript 才能导入词表、保存进度和进行测验。</div>
+  </noscript>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
