@@ -14,6 +14,7 @@
 | 8 | 补自动化测试，要求覆盖验收标准、至少 3 个边界和 1 个假模型测试 | 63 项 pytest：验收模块、边界、fake AI；最初测试数据用了 `word1` 这类带数字的词 | 第一次运行出现失败：数字词被严格的英文单词校验拒绝。核对后发现是测试数据不符合产品规则，不是放宽校验；改成纯字母词生成器后重跑 | 63 passed；没有为了测试通过而放松输入校验 |
 | 9 | 反复检查 AI 初稿，修掉“能跑但不对”的地方 | AI 初稿曾把可选请求体也强制要求 JSON、在 `store_key` 里留下无意义条件表达式、把重复词的已有释义继续追加、让 fake/Provider 的非预期异常可能落到 500 | 逐个对照 `docs/spec.md` 和原词阶行为：修可选请求体处理、简化 `store_key`、重复导入只补缺字段、统一包装为脱敏 `AIError`；每处都重跑相关 pytest | 这些点在后续全量测试中保持通过；重复导入和异常响应都有专门断言 |
 | 10 | 写 README、安全审查 8 问、答辩提纲和真实模型选测脚本 | 文档、`scripts/live_ai_check.py`（显式手动运行，不在 pytest 中）；README 的 5 分钟启动步骤和演示顺序 | 按 README 重跑 `pip install` 检查、启动服务、打开首页、跑 `python -m pytest`；核对 README 中的命令和路径真实存在 | 文档与代码一致；真实模型选测因本机无 Key 未运行 |
+| 11 | 检查“按 README 配好 .env 之后再跑测试”是否仍然全绿 | AI 初稿在安全测试里直接断言仓库不存在 `.env` 文件，和 README 让用户复制 `.env` 的步骤冲突 | 临时创建假 `.env`（不提交）后运行 `pytest`：63 passed；删除后再次运行：63 passed | 删掉这条过严断言，保留 `.gitignore`/`.env.example` 检查；提交 `fix: keep tests green after local .env configuration` |
 
 ## 反思（约 400 字）
 
